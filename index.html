@@ -12,22 +12,22 @@
   header{background:#1f4e8c;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
   main{max-width:820px;margin:20px auto;padding:0 14px}
   .card{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px #0001}
-  .auth{max-width:380px;margin:60px auto}
+  .auth{max-width:420px;margin:50px auto}
   input,select,textarea{width:100%;padding:9px;margin:5px 0;border:1px solid #c7ced8;border-radius:6px;font:inherit}
   button{background:#1f4e8c;color:#fff;border:0;padding:9px 16px;border-radius:6px;cursor:pointer;font:inherit}
   button:disabled{opacity:.6;cursor:wait}
   button.ghost{background:#dde5f1;color:#1f4e8c}
   button.ok{background:#1e8e4e} button.no{background:#c0392b}
-  button.sm{padding:4px 10px;font-size:13px}
+  button.sm{padding:5px 11px;font-size:13px}
   .badge{font-style:normal;padding:2px 9px;border-radius:12px;font-size:12px;background:#ffffff33}
-  .st{font-size:12px;padding:2px 9px;border-radius:12px;color:#fff}
-  .pending{background:#e08e0b}.approved{background:#1e8e4e}.rejected{background:#c0392b}
+  .st{font-size:12px;padding:2px 9px;border-radius:12px;color:#fff;white-space:nowrap}
+  .pending{background:#e08e0b}.mentor_approved{background:#2a7fd4}.approved{background:#1e8e4e}.rejected{background:#c0392b}
   .bar{height:18px;background:#dde5f1;border-radius:9px;overflow:hidden}
   .bar div{height:100%;background:#1e8e4e;transition:width .4s}
-  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .row>*{flex:1}
-  .link{color:#1f4e8c;cursor:pointer;text-align:center}
+  .note{background:#e8f1fb;border-left:4px solid #2a7fd4;padding:8px 10px;border-radius:6px;margin:8px 0;font-size:14px}
   small{color:#5b6877}
 </style>
 </head>
@@ -35,37 +35,68 @@
 <div id="app"></div>
 
 <script>
-const SUPABASE_URL = 'https://qovmehboowvjplptppna.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFvdm1laGJvb3d2anBscHRwcG5hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDQzNDgsImV4cCI6MjEwODYyMDM0OH0.ECoNsXVNPBxoDh2WRv24iRSoC44aok9q1wYfWLEbvCk';
-const TARGET = 100; // points needed to graduate (change if needed)
+const SUPABASE_URL = 'PASTE_PROJECT_URL';
+const SUPABASE_KEY = 'PASTE_ANON_KEY';
+const TARGET = 100; // points needed to graduate
+const STUDENT_DOMAIN = 'student.sjec-portal.com'; // USN becomes usn@this-domain behind the scenes
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let me = null, mode = 'login', tab = 'pending';
+const ROLE_LABEL = { student: 'Student', mentor: 'Mentor', coordinator: 'AICTE Coordinator' };
+const STATUS_LABEL = {
+  pending: 'Awaiting mentor',
+  mentor_approved: 'Mentor approved ✔ · awaiting AICTE',
+  approved: 'Approved',
+  rejected: 'Rejected'
+};
+const stText = c => c.status === 'rejected'
+  ? (c.reviewed_by ? 'Rejected by AICTE Coordinator' : 'Rejected by Mentor')
+  : STATUS_LABEL[c.status];
+
+let me = null, authRole = 'student', tab = 'todo';
 const $ = id => document.getElementById(id);
 const render = html => $('app').innerHTML = html;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const remarksHtml = c =>
+  (c.mentor_remarks ? `<p>💬 Mentor: ${esc(c.mentor_remarks)}</p>` : '') +
+  (c.remarks ? `<p>💬 AICTE Coordinator: ${esc(c.remarks)}</p>` : '');
 
 // ---------- AUTH ----------
+function pickRole(v) { authRole = v; showAuth(); }
+
 function showAuth() {
-  render(`<div class="card auth"><h2>Activity Points Portal</h2>
-    ${mode === 'signup' ? '<input id="name" placeholder="Full name"><input id="usn" placeholder="USN">' : ''}
-    <input id="email" type="email" placeholder="Email">
-    <input id="pw" type="password" placeholder="Password (min 6 chars)">
-    <button onclick="submitAuth()" style="width:100%;margin-top:8px">${mode === 'login' ? 'Login' : 'Sign up as Student'}</button>
-    <p class="link" onclick="mode = mode === 'login' ? 'signup' : 'login'; showAuth()">
-      ${mode === 'login' ? 'New student? Sign up' : 'Have an account? Login'}</p></div>`);
+  const isStudent = authRole === 'student';
+  render(`<div class="card auth"><h2 style="margin-top:0">Activity Points Portal</h2>
+    <small>Choose your role</small>
+    <div class="tabs" style="margin-top:6px">
+      ${Object.keys(ROLE_LABEL).map(v =>
+        `<button class="sm ${v === authRole ? '' : 'ghost'}" onclick="pickRole('${v}')">${ROLE_LABEL[v]}</button>`).join('')}
+    </div>
+    ${isStudent
+      ? '<input id="uid" placeholder="USN (e.g. 4SO25CD001)" autocapitalize="characters" autocomplete="username" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()">'
+      : '<input id="email" type="email" placeholder="Email">'}
+    <input id="pw" type="password" placeholder="Password">
+    <button onclick="submitAuth()" style="width:100%;margin-top:8px">Login as ${ROLE_LABEL[authRole]}</button>
+    <p style="text-align:center"><small>${isStudent
+      ? 'Use your USN and the password given to you.'
+      : 'Staff accounts are created by the institution.'}</small></p>
+    </div>`);
 }
 
 async function submitAuth() {
-  const email = $('email').value.trim(), password = $('pw').value;
-  let r;
-  if (mode === 'signup') {
-    r = await sb.auth.signUp({ email, password,
-      options: { data: { full_name: $('name').value.trim(), usn: $('usn').value.trim() } } });
-  } else {
-    r = await sb.auth.signInWithPassword({ email, password });
+  const isStudent = authRole === 'student';
+  const password = $('pw').value;
+  const email = isStudent
+    ? $('uid').value.trim().replace(/\s+/g, '').toLowerCase() + '@' + STUDENT_DOMAIN
+    : $('email').value.trim();
+
+  const r = await sb.auth.signInWithPassword({ email, password });
+  if (r.error) return alert(isStudent ? 'Wrong USN or password.' : 'Wrong email or password.');
+
+  const { data: p } = await sb.from('profiles').select('role').eq('id', r.data.user.id).single();
+  if (!p || p.role !== authRole) {
+    await sb.auth.signOut();
+    return alert(`This account is registered as ${ROLE_LABEL[p?.role] || 'another role'}. Pick that tab to log in.`);
   }
-  if (r.error) return alert(r.error.message);
   init();
 }
 
@@ -77,8 +108,11 @@ async function init() {
   const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
   if (error) return alert('Profile error: ' + error.message);
   me = data;
+  authRole = me.role;
+  tab = 'todo';
+  const who = me.role === 'student' ? (me.usn || me.full_name) : me.full_name;
   render(`<header><b>🎓 Activity Points Portal</b>
-    <span>${esc(me.full_name)} <i class="badge">${me.role}</i>
+    <span>${esc(who)} <i class="badge">${ROLE_LABEL[me.role]}</i>
     <button class="sm ghost" onclick="logout()">Logout</button></span></header>
     <main id="main"></main>`);
   me.role === 'student' ? studentView() : reviewView();
@@ -108,7 +142,7 @@ async function studentView() {
   $('main').innerHTML = `
     <div class="card"><b>My Progress: ${got} / ${TARGET} points</b>
       <div class="bar" style="margin-top:8px"><div style="width:${pct}%"></div></div>
-      <small>${Math.max(0, TARGET - got)} points remaining</small></div>
+      <small>${Math.max(0, TARGET - got)} points remaining (counted after final AICTE approval)</small></div>
 
     <div class="card"><h3 style="margin-top:0">Submit a new claim</h3>
       <input id="title" placeholder="Activity / event name">
@@ -124,10 +158,10 @@ async function studentView() {
     <h3>My submissions</h3>
     ${claims.length ? claims.map(c => `<div class="card">
       <div class="row"><b>${esc(c.title)}</b>
-        <span style="text-align:right"><span class="st ${c.status}">${c.status}</span></span></div>
+        <span style="text-align:right"><span class="st ${c.status}">${stText(c)}</span></span></div>
       <small>${esc(c.category)} • requested ${c.points_requested} pts
         ${c.status === 'approved' ? '• awarded ' + c.points_awarded : ''}</small>
-      ${c.remarks ? `<p>💬 Faculty remarks: ${esc(c.remarks)}</p>` : ''}
+      ${remarksHtml(c)}
       <button class="sm ghost" onclick="openCert('${esc(c.file_path)}')">View certificate</button></div>`).join('')
       : '<p>No submissions yet.</p>'}`;
 }
@@ -147,7 +181,6 @@ async function submitClaim() {
   const btn = $('submitBtn');
   btn.disabled = true;
   try {
-    // Images: scan the text and make sure it looks like a certificate
     if (file.type.startsWith('image/')) {
       btn.textContent = 'Checking certificate...';
       const { data: { text } } = await Tesseract.recognize(file, 'eng');
@@ -177,63 +210,59 @@ async function submitClaim() {
   }
 }
 
-// ---------- TEACHER / ADMIN ----------
+// ---------- MENTOR / AICTE COORDINATOR ----------
 async function reviewView() {
-  const tabs = me.role === 'admin' ? ['pending', 'all', 'users'] : ['pending', 'all'];
-  const bar = `<div class="tabs">${tabs.map(t =>
-    `<button class="${t === tab ? '' : 'ghost'}" onclick="tab='${t}';reviewView()">${t.toUpperCase()}</button>`).join('')}</div>`;
-  if (tab === 'users') return usersView(bar);
+  const isMentor = me.role === 'mentor';
+  const todoStatus = isMentor ? 'pending' : 'mentor_approved';
+  const todoLabel = isMentor ? 'Pending my review' : 'Mentor approved · to review';
+  const bar = `<div class="tabs">
+    <button class="${tab === 'todo' ? '' : 'ghost'}" onclick="tab='todo';reviewView()">${todoLabel}</button>
+    <button class="${tab === 'all' ? '' : 'ghost'}" onclick="tab='all';reviewView()">All claims</button></div>`;
 
-  let q = sb.from('claims').select('*, profiles!student_id(full_name,usn)').order('created_at', { ascending: false });
-  if (tab === 'pending') q = q.eq('status', 'pending');
+  let q = sb.from('claims')
+    .select('*, student:profiles!student_id(full_name,usn), mentor:profiles!mentor_id(full_name)')
+    .order('created_at', { ascending: false });
+  if (tab === 'todo') q = q.eq('status', todoStatus);
   const { data, error } = await q;
   if (error) return alert(error.message);
 
   $('main').innerHTML = bar + (data.length ? data.map(c => {
-    const canAct = me.role === 'admin' || c.status === 'pending';
+    const canAct = c.status === todoStatus;
+    const s = c.student || {};
+    const who = esc(s.usn || '') + (s.full_name && s.full_name !== s.usn ? ' · ' + esc(s.full_name) : '');
+    const mentorNote = (c.mentor_id && c.status !== 'pending')
+      ? `<div class="note">✔ Mentor ${c.status === 'rejected' && !c.reviewed_by ? 'rejected' : 'approved'}
+         ${c.mentor ? 'by ' + esc(c.mentor.full_name) : ''}${c.mentor_remarks ? ' — “' + esc(c.mentor_remarks) + '”' : ''}</div>` : '';
     return `<div class="card">
       <div class="row"><b>${esc(c.title)}</b>
-        <span style="text-align:right"><span class="st ${c.status}">${c.status}</span></span></div>
-      <small>${esc(c.profiles?.full_name)} (${esc(c.profiles?.usn)}) • ${esc(c.category)} • requested ${c.points_requested} pts</small>
-      ${c.status !== 'pending' ? `<p><small>Awarded: ${c.points_awarded} • Remarks: ${esc(c.remarks) || '-'}</small></p>` : ''}
+        <span style="text-align:right"><span class="st ${c.status}">${stText(c)}</span></span></div>
+      <small>${who} • ${esc(c.category)} • requested ${c.points_requested} pts</small>
+      ${mentorNote}
+      ${c.status === 'approved' ? `<p><small>Awarded: ${c.points_awarded} • AICTE remarks: ${esc(c.remarks) || '-'}</small></p>` : ''}
+      ${c.status === 'rejected' && c.reviewed_by ? `<p><small>AICTE remarks: ${esc(c.remarks) || '-'}</small></p>` : ''}
       <button class="sm ghost" onclick="openCert('${esc(c.file_path)}')">View certificate</button>
       ${canAct ? `<div class="row" style="margin-top:8px">
-          <input id="pts-${c.id}" type="number" value="${c.points_requested}" placeholder="Points to award">
+          ${isMentor ? '' : `<input id="pts-${c.id}" type="number" value="${c.points_requested}" placeholder="Points to award">`}
           <input id="rem-${c.id}" placeholder="Remarks (optional)"></div>
-        <button class="ok sm" onclick="decide('${c.id}','approved')">✔ Approve</button>
-        <button class="no sm" onclick="decide('${c.id}','rejected')">✖ Reject</button>
-        ${me.role === 'admin' && c.status !== 'pending' ? '<small> (admin override)</small>' : ''}` : ''}
+        <button class="ok sm" onclick="decide('${c.id}', true)">${isMentor ? '✔ Approve & send to AICTE' : '✔ Final approve'}</button>
+        <button class="no sm" onclick="decide('${c.id}', false)">✖ Reject</button>` : ''}
     </div>`;
   }).join('') : '<p>Nothing here.</p>');
 }
 
-async function decide(id, status) {
-  const pts = parseInt($('pts-' + id).value) || 0;
-  const { error } = await sb.from('claims').update({
-    status,
-    points_awarded: status === 'approved' ? pts : 0,
-    remarks: $('rem-' + id).value.trim() || null,
-    reviewed_by: me.id,
-    reviewed_at: new Date().toISOString()
-  }).eq('id', id);
+async function decide(id, ok) {
+  const remarks = $('rem-' + id).value.trim() || null;
+  const now = new Date().toISOString();
+  let upd;
+  if (me.role === 'mentor') {
+    upd = { status: ok ? 'mentor_approved' : 'rejected', mentor_remarks: remarks, mentor_id: me.id, mentor_reviewed_at: now };
+  } else {
+    upd = { status: ok ? 'approved' : 'rejected', points_awarded: ok ? (parseInt($('pts-' + id).value) || 0) : 0,
+            remarks, reviewed_by: me.id, reviewed_at: now };
+  }
+  const { error } = await sb.from('claims').update(upd).eq('id', id);
   if (error) return alert(error.message);
   reviewView();
-}
-
-// ---------- ADMIN: USER MANAGEMENT ----------
-async function usersView(bar) {
-  const { data, error } = await sb.from('profiles').select('*').order('created_at');
-  if (error) return alert(error.message);
-  $('main').innerHTML = bar + data.map(u => `<div class="card row">
-    <span><b>${esc(u.full_name)}</b><br><small>${esc(u.usn) || ''}</small></span>
-    <select onchange="setRole('${u.id}', this.value)">
-      ${['student', 'teacher', 'admin'].map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
-    </select></div>`).join('');
-}
-
-async function setRole(id, role) {
-  const { error } = await sb.from('profiles').update({ role }).eq('id', id);
-  if (error) alert(error.message);
 }
 
 init();
