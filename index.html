@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Activity Points Portal</title>
+<title>AICTE Activity Points Portal</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
@@ -14,6 +14,8 @@
   .card{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px #0001}
   .auth{max-width:420px;margin:50px auto}
   input,select,textarea{width:100%;padding:9px;margin:5px 0;border:1px solid #c7ced8;border-radius:6px;font:inherit}
+  input[type=checkbox]{width:auto;margin:0 8px 0 0}
+  label.chk{display:flex;align-items:center;margin:8px 0;cursor:pointer}
   button{background:#1f4e8c;color:#fff;border:0;padding:9px 16px;border-radius:6px;cursor:pointer;font:inherit}
   button:disabled{opacity:.6;cursor:wait}
   button.ghost{background:#dde5f1;color:#1f4e8c}
@@ -28,6 +30,7 @@
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .row>*{flex:1}
   .note{background:#e8f1fb;border-left:4px solid #2a7fd4;padding:8px 10px;border-radius:6px;margin:8px 0;font-size:14px}
+  .rules{background:#fff8e6;border-left:4px solid #e08e0b;padding:8px 10px;border-radius:6px;margin:8px 0;font-size:13px}
   small{color:#5b6877}
 </style>
 </head>
@@ -36,8 +39,8 @@
 
 <script>
 const SUPABASE_URL = 'https://qovmehboowvjplptppna.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFvdm1laGJvb3d2anBscHRwcG5hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDQzNDgsImV4cCI6MjEwODYyMDM0OH0.ECoNsXVNPBxoDh2WRv24iRSoC44aok9q1wYfWLEbvCk';
-const TARGET = 100; // points needed to graduate
+const SUPABASE_KEY = 'sb_secret_FEq5q2RyVQmXfsXo-6UFVQ_itSEeST3';
+const TARGET = 100; // AICTE points needed for a regular (4-year) student
 const STUDENT_DOMAIN = 'student.sjec-portal.com'; // USN becomes usn@this-domain behind the scenes
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -52,20 +55,24 @@ const stText = c => c.status === 'rejected'
   ? (c.reviewed_by ? 'Rejected by AICTE Coordinator' : 'Rejected by Mentor')
   : STATUS_LABEL[c.status];
 
-let me = null, authRole = 'student', tab = 'todo';
+let me = null, authRole = 'student', tab = 'todo', ACTS = [], MYCLAIMS = [];
 const $ = id => document.getElementById(id);
 const render = html => $('app').innerHTML = html;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dayCount = c => Math.round((new Date(c.end_date) - new Date(c.start_date)) / 86400000) + 1;
 const remarksHtml = c =>
   (c.mentor_remarks ? `<p>💬 Mentor: ${esc(c.mentor_remarks)}</p>` : '') +
   (c.remarks ? `<p>💬 AICTE Coordinator: ${esc(c.remarks)}</p>` : '');
+const detailsHtml = c => `<small>📅 ${esc(c.start_date)} → ${esc(c.end_date)} (${dayCount(c)} days) •
+  ${c.location_type === 'campus' ? 'Inside campus' : 'Outside campus'}${c.org_name ? ' • ' + esc(c.org_name) : ''}
+  ${c.is_ngo ? ' • NGO (APTS ref: ' + esc(c.apts_ref) + ')' : ''}</small>`;
 
 // ---------- AUTH ----------
 function pickRole(v) { authRole = v; showAuth(); }
 
 function showAuth() {
   const isStudent = authRole === 'student';
-  render(`<div class="card auth"><h2 style="margin-top:0">Activity Points Portal</h2>
+  render(`<div class="card auth"><h2 style="margin-top:0">AICTE Activity Points Portal</h2>
     <small>Choose your role</small>
     <div class="tabs" style="margin-top:6px">
       ${Object.keys(ROLE_LABEL).map(v =>
@@ -111,7 +118,7 @@ async function init() {
   authRole = me.role;
   tab = 'todo';
   const who = me.role === 'student' ? (me.usn || me.full_name) : me.full_name;
-  render(`<header><b>🎓 Activity Points Portal</b>
+  render(`<header><b>🎓 AICTE Activity Points Portal</b>
     <span>${esc(who)} <i class="badge">${ROLE_LABEL[me.role]}</i>
     <button class="sm ghost" onclick="logout()">Logout</button></span></header>
     <main id="main"></main>`);
@@ -134,59 +141,124 @@ async function sha256(file) {
 
 // ---------- STUDENT ----------
 async function studentView() {
-  const { data: claims, error } = await sb.from('claims').select('*').order('created_at', { ascending: false });
-  if (error) return alert(error.message);
+  const [c1, c2] = await Promise.all([
+    sb.from('claims').select('*').order('created_at', { ascending: false }),
+    sb.from('activities').select('*').order('theme_no').order('id')
+  ]);
+  if (c1.error || c2.error) return alert((c1.error || c2.error).message);
+  const claims = MYCLAIMS = c1.data;
+  ACTS = c2.data;
+
   const got = claims.filter(c => c.status === 'approved').reduce((a, c) => a + c.points_awarded, 0);
+  const waiting = claims.filter(c => c.status === 'pending' || c.status === 'mentor_approved')
+    .reduce((a, c) => a + c.points_requested, 0);
+  const campusUsed = claims.filter(c => c.location_type === 'campus' && c.status !== 'rejected').length;
   const pct = Math.min(100, Math.round(got / TARGET * 100));
+  const themes = [...new Map(ACTS.map(a => [a.theme_no, a.theme]))];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+  const form = got >= TARGET
+    ? `<div class="card"><b>🎉 You have completed the required ${TARGET} AICTE activity points.</b></div>`
+    : `<div class="card"><h3 style="margin-top:0">Claim an AICTE activity</h3>
+      <div class="rules">📌 Rules: each activity = <b>20 points</b> • minimum <b>4 days</b> of engagement •
+        at most <b>2 activities inside the campus</b> (used: ${campusUsed}/2) • NGO activities need prior
+        <b>APTS portal approval</b> • you can combine activities from different themes.</div>
+
+      <small>Theme</small>
+      <select id="theme" onchange="onTheme()"><option value="">Select theme…</option>
+        ${themes.map(([no, t]) => `<option value="${no}">${no}. ${esc(t)}</option>`).join('')}</select>
+      <small>Activity</small>
+      <select id="act" onchange="onAct()"><option value="">Select a theme first…</option></select>
+      <div id="actInfo" class="note" style="display:none"></div>
+
+      <div class="row">
+        <div><small>Start date</small><input id="sd" type="date" max="${today}"></div>
+        <div><small>End date (min 4 days after start)</small><input id="ed" type="date" max="${today}"></div>
+      </div>
+      <small>Where was it done?</small>
+      <select id="loc"><option value="outside">Outside campus (village / community / organisation)</option>
+        <option value="campus">Inside campus (max 2 allowed)</option></select>
+      <input id="org" placeholder="Organisation / village / NGO name">
+      <label class="chk"><input id="ngo" type="checkbox" onchange="onNgo()"> Done with an NGO (needs APTS approval)</label>
+      <input id="apts" placeholder="APTS portal approval reference" style="display:none">
+      <textarea id="notes" rows="3" placeholder="Short activity report: what you did, where, with whom, how many people benefited"></textarea>
+      <small>Certificate / proof (PDF, JPG or PNG, max 5 MB)</small>
+      <input id="file" type="file" accept="application/pdf,image/jpeg,image/png">
+      <button id="submitBtn" onclick="submitClaim()" style="margin-top:6px">Submit for approval</button></div>`;
 
   $('main').innerHTML = `
-    <div class="card"><b>My Progress: ${got} / ${TARGET} points</b>
+    <div class="card"><b>My AICTE Points: ${got} / ${TARGET}</b>
       <div class="bar" style="margin-top:8px"><div style="width:${pct}%"></div></div>
-      <small>${Math.max(0, TARGET - got)} points remaining (counted after final AICTE approval)</small></div>
-
-    <div class="card"><h3 style="margin-top:0">Submit a new claim</h3>
-      <input id="title" placeholder="Activity / event name">
-      <div class="row">
-        <select id="cat"><option>Technical</option><option>Sports</option><option>Cultural</option>
-          <option>NSS / Social Service</option><option>Leadership</option><option>Other</option></select>
-        <input id="pts" type="number" min="1" placeholder="Points you are claiming">
-      </div>
-      <input id="file" type="file" accept="application/pdf,image/jpeg,image/png">
-      <small>Only certificates allowed: PDF, JPG or PNG, max 5 MB.</small><br>
-      <button id="submitBtn" onclick="submitClaim()" style="margin-top:6px">Submit for approval</button></div>
-
-    <h3>My submissions</h3>
+      <small>${Math.max(0, TARGET - got)} points remaining${waiting ? ' • ' + waiting + ' points under review' : ''}
+        (points count only after final AICTE approval)</small></div>
+    ${form}
+    <h3>My claims</h3>
     ${claims.length ? claims.map(c => `<div class="card">
       <div class="row"><b>${esc(c.title)}</b>
         <span style="text-align:right"><span class="st ${c.status}">${stText(c)}</span></span></div>
-      <small>${esc(c.category)} • requested ${c.points_requested} pts
-        ${c.status === 'approved' ? '• awarded ' + c.points_awarded : ''}</small>
+      <small>${esc(c.category)}</small><br>
+      ${detailsHtml(c)}<br>
+      <small>Requested ${c.points_requested} pts${c.status === 'approved' ? ' • awarded ' + c.points_awarded : ''}</small>
       ${remarksHtml(c)}
-      <button class="sm ghost" onclick="openCert('${esc(c.file_path)}')">View certificate</button></div>`).join('')
-      : '<p>No submissions yet.</p>'}`;
+      <button class="sm ghost" onclick="openCert('${esc(c.file_path)}')">View proof</button></div>`).join('')
+      : '<p>No claims yet.</p>'}`;
 }
 
+function onTheme() {
+  const no = parseInt($('theme').value);
+  const taken = new Set(MYCLAIMS.filter(c => c.status !== 'rejected').map(c => c.activity_id));
+  const list = ACTS.filter(a => a.theme_no === no);
+  $('act').innerHTML = '<option value="">Select activity…</option>' + list.map(a =>
+    `<option value="${a.id}" ${taken.has(a.id) ? 'disabled' : ''}>${esc(a.name)}${taken.has(a.id) ? ' (already claimed)' : ''}</option>`).join('');
+  onAct();
+}
+
+function onAct() {
+  const a = ACTS.find(x => x.id === parseInt($('act').value));
+  const box = $('actInfo');
+  if (!a) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.innerHTML = `<b>${a.points} points</b><br><small>${esc(a.criteria)}</small>`;
+}
+
+function onNgo() { $('apts').style.display = $('ngo').checked ? 'block' : 'none'; }
+
 const CERT_WORDS = ['certificate', 'certify', 'certified', 'awarded', 'participation', 'participated',
-  'completion', 'completed', 'achievement', 'appreciation', 'merit', 'winner', 'presented to', 'successfully'];
+  'completion', 'completed', 'achievement', 'appreciation', 'merit', 'winner', 'presented to', 'successfully',
+  'volunteer', 'attendance', 'report', 'camp', 'drive', 'campaign', 'workshop', 'training'];
 
 async function submitClaim() {
-  const title = $('title').value.trim(), cat = $('cat').value;
-  const pts = parseInt($('pts').value), file = $('file').files[0];
-  if (!title || !pts || !file) return alert('Fill all fields and choose a file.');
+  const actId = parseInt($('act').value);
+  const sd = $('sd').value, ed = $('ed').value;
+  const loc = $('loc').value, org = $('org').value.trim();
+  const isNgo = $('ngo').checked, apts = $('apts').value.trim();
+  const notes = $('notes').value.trim(), file = $('file').files[0];
+
+  if (!actId) return alert('Choose a theme and an activity.');
+  if (!sd || !ed) return alert('Enter the start and end dates.');
+  const days = Math.round((new Date(ed) - new Date(sd)) / 86400000) + 1;
+  if (days < 1) return alert('End date cannot be before the start date.');
+  if (days < 4) return alert('Each activity needs a minimum engagement of 4 days.');
+  if (loc === 'campus' && MYCLAIMS.filter(c => c.location_type === 'campus' && c.status !== 'rejected').length >= 2) {
+    return alert('A maximum of 2 activities are allowed inside the campus.');
+  }
+  if (isNgo && (!org || !apts)) return alert('For NGO activities, enter the NGO name and the APTS approval reference.');
+  if (!notes) return alert('Write a short activity report.');
+  if (!file) return alert('Upload your certificate / proof.');
 
   const allowed = ['application/pdf', 'image/jpeg', 'image/png'];
-  if (!allowed.includes(file.type)) return alert('Only PDF, JPG or PNG certificates are allowed.');
+  if (!allowed.includes(file.type)) return alert('Only PDF, JPG or PNG files are allowed.');
   if (file.size > 5 * 1024 * 1024) return alert('File is too large. Max size is 5 MB.');
 
   const btn = $('submitBtn');
   btn.disabled = true;
   try {
     if (file.type.startsWith('image/')) {
-      btn.textContent = 'Checking certificate...';
+      btn.textContent = 'Checking proof...';
       const { data: { text } } = await Tesseract.recognize(file, 'eng');
       const t = text.toLowerCase();
       if (!CERT_WORDS.some(w => t.includes(w))) {
-        return alert("❌ This doesn't look like a certificate. Upload a clear photo or PDF of the certificate itself.");
+        return alert("❌ This doesn't look like a certificate or activity proof. Upload a clear certificate, report or letter.");
       }
     }
 
@@ -197,11 +269,13 @@ async function submitClaim() {
     if (up.error) return alert(up.error.message);
 
     const { error } = await sb.from('claims').insert({
-      student_id: me.id, title, category: cat, points_requested: pts, file_path: path, file_hash: hash });
+      student_id: me.id, activity_id: actId, start_date: sd, end_date: ed, location_type: loc,
+      org_name: org || null, is_ngo: isNgo, apts_ref: isNgo ? apts : null, notes,
+      file_path: path, file_hash: hash });
     if (error) {
-      return alert(error.code === '23505'
-        ? '⚠️ This certificate has already been submitted (duplicate file detected).'
-        : error.message);
+      if (error.message.includes('claims_one_per_activity')) return alert('⚠️ You already have a claim for this activity.');
+      if (error.message.includes('claims_file_hash_live')) return alert('⚠️ This certificate has already been submitted (duplicate file detected).');
+      return alert(error.message);
     }
     studentView();
   } finally {
@@ -220,7 +294,7 @@ async function reviewView() {
     <button class="${tab === 'all' ? '' : 'ghost'}" onclick="tab='all';reviewView()">All claims</button></div>`;
 
   let q = sb.from('claims')
-    .select('*, student:profiles!student_id(full_name,usn), mentor:profiles!mentor_id(full_name)')
+    .select('*, student:profiles!student_id(full_name,usn), mentor:profiles!mentor_id(full_name), activity:activities(criteria)')
     .order('created_at', { ascending: false });
   if (tab === 'todo') q = q.eq('status', todoStatus);
   const { data, error } = await q;
@@ -236,13 +310,16 @@ async function reviewView() {
     return `<div class="card">
       <div class="row"><b>${esc(c.title)}</b>
         <span style="text-align:right"><span class="st ${c.status}">${stText(c)}</span></span></div>
-      <small>${who} • ${esc(c.category)} • requested ${c.points_requested} pts</small>
+      <small>${who} • ${esc(c.category)}</small><br>
+      ${detailsHtml(c)}
+      ${c.activity ? `<p style="margin:6px 0"><small>📋 Criteria: ${esc(c.activity.criteria)}</small></p>` : ''}
+      ${c.notes ? `<p style="margin:6px 0">📝 ${esc(c.notes)}</p>` : ''}
       ${mentorNote}
       ${c.status === 'approved' ? `<p><small>Awarded: ${c.points_awarded} • AICTE remarks: ${esc(c.remarks) || '-'}</small></p>` : ''}
       ${c.status === 'rejected' && c.reviewed_by ? `<p><small>AICTE remarks: ${esc(c.remarks) || '-'}</small></p>` : ''}
-      <button class="sm ghost" onclick="openCert('${esc(c.file_path)}')">View certificate</button>
+      <button class="sm ghost" onclick="openCert('${esc(c.file_path)}')">View proof</button>
       ${canAct ? `<div class="row" style="margin-top:8px">
-          ${isMentor ? '' : `<input id="pts-${c.id}" type="number" value="${c.points_requested}" placeholder="Points to award">`}
+          ${isMentor ? '' : `<input id="pts-${c.id}" type="number" min="0" max="${c.points_requested}" value="${c.points_requested}" placeholder="Points to award (max ${c.points_requested})">`}
           <input id="rem-${c.id}" placeholder="Remarks (optional)"></div>
         <button class="ok sm" onclick="decide('${c.id}', true)">${isMentor ? '✔ Approve & send to AICTE' : '✔ Final approve'}</button>
         <button class="no sm" onclick="decide('${c.id}', false)">✖ Reject</button>` : ''}
@@ -257,7 +334,10 @@ async function decide(id, ok) {
   if (me.role === 'mentor') {
     upd = { status: ok ? 'mentor_approved' : 'rejected', mentor_remarks: remarks, mentor_id: me.id, mentor_reviewed_at: now };
   } else {
-    upd = { status: ok ? 'approved' : 'rejected', points_awarded: ok ? (parseInt($('pts-' + id).value) || 0) : 0,
+    const input = $('pts-' + id);
+    const cap = parseInt(input.max) || 20;
+    const pts = Math.min(Math.max(parseInt(input.value) || 0, 0), cap);
+    upd = { status: ok ? 'approved' : 'rejected', points_awarded: ok ? pts : 0,
             remarks, reviewed_by: me.id, reviewed_at: now };
   }
   const { error } = await sb.from('claims').update(upd).eq('id', id);
