@@ -949,7 +949,7 @@ const NAV = {
 };
 const STATUS_LABEL = {
   pending: 'Awaiting mentor',
-  mentor_approved: 'Mentor approved Â· awaiting AICTE',
+  mentor_approved: 'Mentor approved &middot; awaiting AICTE',
   approved: 'Approved',
   rejected: 'Rejected'
 };
@@ -976,9 +976,9 @@ const dayCount = c => Math.round((new Date(c.end_date) - new Date(c.start_date))
 const remarksHtml = c =>
   (c.mentor_remarks ? `<p>Mentor: ${esc(c.mentor_remarks)}</p>` : '') +
   (c.remarks ? `<p>AICTE Coordinator: ${esc(c.remarks)}</p>` : '');
-const detailsHtml = c => `<small>${esc(c.start_date)} â†’ ${esc(c.end_date)} (${dayCount(c)} days) â€¢
-  ${c.location_type === 'campus' ? 'Inside campus' : 'Outside campus'}${c.org_name ? ' â€¢ ' + esc(c.org_name) : ''}
-  ${c.is_ngo ? ' â€¢ NGO (APTS ref: ' + esc(c.apts_ref) + ')' : ''}</small>`;
+const detailsHtml = c => `<small>${esc(c.start_date)} &rarr; ${esc(c.end_date)} (${dayCount(c)} days) &bull;
+  ${c.location_type === 'campus' ? 'Inside campus' : 'Outside campus'}${c.org_name ? ' &bull; ' + esc(c.org_name) : ''}
+  ${c.is_ngo ? ' &bull; NGO (APTS ref: ' + esc(c.apts_ref) + ')' : ''}</small>`;
 
 // ---------- ANIME.JS PAGE ANIMATIONS ----------
 function animatePageIn() {
@@ -1177,13 +1177,13 @@ async function studentView() {
     ? `<div class="card glass-card"><div class="success-banner"><b>Requirement Completed:</b> You have completed the required ${TARGET} AICTE activity points.</div></div>`
     : `<div class="card glass-card">
       <h3 class="section-title">Claim an AICTE activity</h3>
-      <div class="rules"><b>Guidelines:</b> each activity = <b>20 points</b> â€¢ minimum <b>4 days</b> of engagement â€¢
-        at most <b>2 activities inside the campus</b> (used: ${campusUsed}/2) â€¢ NGO activities need prior
-        <b>APTS portal approval</b> â€¢ you can combine activities from different themes.</div>
+      <div class="rules"><b>Guidelines:</b> each activity = <b>20 points</b> &bull; minimum <b>4 days</b> of engagement &bull;
+        at most <b>2 activities inside the campus</b> (used: ${campusUsed}/2) &bull; NGO activities need prior
+        <b>APTS portal approval</b> &bull; you can combine activities from different themes.</div>
 
-      <div class="input-group"><select id="theme" onchange="onTheme()"><option value="">Select themeâ€¦</option>
+      <div class="input-group"><select id="theme" onchange="onTheme()"><option value="">Select theme...</option>
         ${themes.map(([no, t]) => `<option value="${no}">${no}. ${esc(t)}</option>`).join('')}</select></div>
-      <div class="input-group"><select id="act" onchange="onAct()"><option value="">Select a theme firstâ€¦</option></select></div>
+      <div class="input-group"><select id="act" onchange="onAct()"><option value="">Select a theme first...</option></select></div>
       <div id="actInfo" class="note" style="display:none"></div>
 
       <div class="row">
@@ -1208,7 +1208,7 @@ async function studentView() {
         <div class="points-value"><span id="pointsCounter">0</span> <span class="points-target">/ ${TARGET}</span></div>
       </div>
       <div class="progress-bar"><div class="progress-fill" data-width="${pct}"></div><div class="progress-glow"></div></div>
-      <small>${Math.max(0, TARGET - got)} points remaining${waiting ? ' â€¢ ' + waiting + ' points under review' : ''}
+      <small>${Math.max(0, TARGET - got)} points remaining${waiting ? ' &bull; ' + waiting + ' points under review' : ''}
         (points count only after final AICTE approval)</small></div>
     ${form}
     <h3 class="section-title">My Claims</h3>
@@ -1217,7 +1217,7 @@ async function studentView() {
         <span style="text-align:right"><span class="st ${c.status} status-glow">${stText(c)}</span></span></div>
       <small>${esc(c.category)}</small><br>
       ${detailsHtml(c)}<br>
-      <small>Requested ${c.points_requested} pts${c.status === 'approved' ? ' â€¢ awarded ' + c.points_awarded : ''}</small>
+      <small>Requested ${c.points_requested} pts${c.status === 'approved' ? ' &bull; awarded ' + c.points_awarded : ''}</small>
       ${remarksHtml(c)}
       <button class="sm ghost btn-glass" onclick="openCert('${esc(c.file_path)}')">View Proof</button></div>`).join('')
       : '<p class="empty-state">No claims submitted yet.</p>'}`;
@@ -1230,7 +1230,7 @@ function onTheme() {
   const no = parseInt($('theme').value);
   const taken = new Set(MYCLAIMS.filter(c => c.status !== 'rejected').map(c => c.activity_id));
   const list = ACTS.filter(a => a.theme_no === no);
-  $('act').innerHTML = '<option value="">Select activityâ€¦</option>' + list.map(a =>
+  $('act').innerHTML = '<option value="">Select activity...</option>' + list.map(a =>
     `<option value="${a.id}" ${taken.has(a.id) ? 'disabled' : ''}>${esc(a.name)}${taken.has(a.id) ? ' (already claimed)' : ''}</option>`).join('');
   onAct();
 }
@@ -1296,7 +1296,7 @@ async function submitClaim() {
 async function reviewView() {
   const isMentor = me.role === 'mentor';
   const todoStatus = isMentor ? 'pending' : 'mentor_approved';
-  const todoLabel = isMentor ? 'Pending my review' : 'Mentor approved Â· to review';
+  const todoLabel = isMentor ? 'Pending my review' : 'Mentor approved &middot; to review';
   const bar = `<div class="tabs">
     <button class="pill-btn ${tab === 'todo' ? 'active' : 'ghost'}" onclick="tab='todo';reviewView()">${todoLabel}</button>
     <button class="pill-btn ${tab === 'all' ? 'active' : 'ghost'}" onclick="tab='all';reviewView()">All claims</button></div>`;
@@ -1311,19 +1311,19 @@ async function reviewView() {
   $('main').innerHTML = bar + (data.length ? data.map(c => {
     const canAct = c.status === todoStatus;
     const s = c.student || {};
-    const who = esc(s.usn || '') + (s.full_name && s.full_name !== s.usn ? ' Â· ' + esc(s.full_name) : '');
+    const who = esc(s.usn || '') + (s.full_name && s.full_name !== s.usn ? ' &middot; ' + esc(s.full_name) : '');
     const mentorNote = (c.mentor_id && c.status !== 'pending')
       ? `<div class="note">${c.status === 'rejected' && !c.reviewed_by ? '' : ''} Mentor ${c.status === 'rejected' && !c.reviewed_by ? 'rejected' : 'approved'}
-         ${c.mentor ? 'by ' + esc(c.mentor.full_name) : ''}${c.mentor_remarks ? ' â€” "' + esc(c.mentor_remarks) + '"' : ''}</div>` : '';
+         ${c.mentor ? 'by ' + esc(c.mentor.full_name) : ''}${c.mentor_remarks ? '  -  "' + esc(c.mentor_remarks) + '"' : ''}</div>` : '';
     return `<div class="card glass-card">
       <div class="row"><b>${esc(c.title)}</b>
         <span style="text-align:right"><span class="st ${c.status} status-glow">${stText(c)}</span></span></div>
-      <small>${who} â€¢ ${esc(c.category)}</small><br>
+      <small>${who} &bull; ${esc(c.category)}</small><br>
       ${detailsHtml(c)}
       ${c.activity ? `<p style="margin:6px 0"><small>Criteria: ${esc(c.activity.criteria)}</small></p>` : ''}
       ${c.notes ? `<p style="margin:6px 0">Report: ${esc(c.notes)}</p>` : ''}
       ${mentorNote}
-      ${c.status === 'approved' ? `<p><small>Awarded: ${c.points_awarded} â€¢ AICTE remarks: ${esc(c.remarks) || '-'}</small></p>` : ''}
+      ${c.status === 'approved' ? `<p><small>Awarded: ${c.points_awarded} &bull; AICTE remarks: ${esc(c.remarks) || '-'}</small></p>` : ''}
       ${c.status === 'rejected' && c.reviewed_by ? `<p><small>AICTE remarks: ${esc(c.remarks) || '-'}</small></p>` : ''}
       <button class="sm ghost btn-glass" onclick="openCert('${esc(c.file_path)}')">View Proof</button>
       ${canAct ? `<div class="row" style="margin-top:8px">
@@ -1356,8 +1356,8 @@ async function decide(id, ok) {
 }
 
 // ---------- STUDENT: ACHIEVEMENTS ----------
-const achMeta = a => `<small>${esc(a.category)} â€¢ ${LVL[a.level]} â€¢ ${POS[a.position]} â€¢ ${esc(a.achieved_on)}</small><br>
-  <small>Organised by ${esc(a.organizer)} â€¢ <b>${a.points} pts</b></small>`;
+const achMeta = a => `<small>${esc(a.category)} &bull; ${LVL[a.level]} &bull; ${POS[a.position]} &bull; ${esc(a.achieved_on)}</small><br>
+  <small>Organised by ${esc(a.organizer)} &bull; <b>${a.points} pts</b></small>`;
 
 async function achStudentView() {
   const { data, error } = await sb.from('achievements').select('*').order('created_at', { ascending: false });
@@ -1469,7 +1469,7 @@ async function achReviewView() {
     return `<div class="card glass-card">
       <div class="row"><b>${esc(a.title)}</b>
         <span style="text-align:right"><span class="st ${a.status} status-glow">${a.status}</span></span></div>
-      <small>${esc(s.usn)}${s.full_name && s.full_name !== s.usn ? ' Â· ' + esc(s.full_name) : ''}</small><br>
+      <small>${esc(s.usn)}${s.full_name && s.full_name !== s.usn ? ' &middot; ' + esc(s.full_name) : ''}</small><br>
       ${achMeta(a)}
       ${a.description ? `<p>${esc(a.description)}</p>` : ''}
       ${a.remarks ? `<p><small>Remarks: ${esc(a.remarks)}</small></p>` : ''}
@@ -1553,8 +1553,8 @@ async function showSummary(usn) {
   const s = data && data[0];
   const box = $('rsum');
   if (!s || !box || lastSumUsn !== usn) return;
-  box.innerHTML = `<div class="card glass-card note summary-card"><b>${esc(s.usn)}${s.full_name && s.full_name !== s.usn ? ' Â· ' + esc(s.full_name) : ''}</b><br>
-    ${s.achievements} verified achievements â€¢ ${s.achievement_points} achievement points<br>
+  box.innerHTML = `<div class="card glass-card note summary-card"><b>${esc(s.usn)}${s.full_name && s.full_name !== s.usn ? ' &middot; ' + esc(s.full_name) : ''}</b><br>
+    ${s.achievements} verified achievements &bull; ${s.achievement_points} achievement points<br>
     AICTE activity points approved: <b>${s.aicte_points} / ${TARGET}</b></div>`;
   anime({ targets: '.summary-card', translateY: [20, 0], opacity: [0, 1], duration: 600, easing: 'easeOutCubic' });
 }
@@ -1594,7 +1594,7 @@ async function boardView() {
       ${data.length ? `<div class="table-wrapper"><table><tr><th>Rank</th><th>Student</th><th>${boardType === 'ach' ? 'Achievements' : 'Activities'}</th><th>Points</th></tr>
         ${data.map(r => `<tr class="${r.usn === me.usn ? 'me' : ''} ${r.rank <= 3 ? 'top-' + r.rank : ''}">
           <td><span class="rank-badge">${medal(r.rank)}</span></td>
-          <td>${esc(r.usn)}${r.full_name && r.full_name !== r.usn ? ' Â· ' + esc(r.full_name) : ''}</td>
+          <td>${esc(r.usn)}${r.full_name && r.full_name !== r.usn ? ' &middot; ' + esc(r.full_name) : ''}</td>
           <td>${r.items}</td><td><b>${r.points}</b></td></tr>`).join('')}</table></div>`
         : '<p class="empty-state">No entries yet. Verified achievements will appear here.</p>'}
     </div>`;
