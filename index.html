@@ -949,7 +949,7 @@ const NAV = {
 };
 const STATUS_LABEL = {
   pending: 'Awaiting mentor',
-  mentor_approved: 'Mentor approved âœ” Â· awaiting AICTE',
+  mentor_approved: 'Mentor approved Â· awaiting AICTE',
   approved: 'Approved',
   rejected: 'Rejected'
 };
@@ -974,9 +974,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const todayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const dayCount = c => Math.round((new Date(c.end_date) - new Date(c.start_date)) / 86400000) + 1;
 const remarksHtml = c =>
-  (c.mentor_remarks ? `<p>ðŸ’¬ Mentor: ${esc(c.mentor_remarks)}</p>` : '') +
-  (c.remarks ? `<p>ðŸ’¬ AICTE Coordinator: ${esc(c.remarks)}</p>` : '');
-const detailsHtml = c => `<small>ðŸ“… ${esc(c.start_date)} â†’ ${esc(c.end_date)} (${dayCount(c)} days) â€¢
+  (c.mentor_remarks ? `<p>Mentor: ${esc(c.mentor_remarks)}</p>` : '') +
+  (c.remarks ? `<p>AICTE Coordinator: ${esc(c.remarks)}</p>` : '');
+const detailsHtml = c => `<small>${esc(c.start_date)} â†’ ${esc(c.end_date)} (${dayCount(c)} days) â€¢
   ${c.location_type === 'campus' ? 'Inside campus' : 'Outside campus'}${c.org_name ? ' â€¢ ' + esc(c.org_name) : ''}
   ${c.is_ngo ? ' â€¢ NGO (APTS ref: ' + esc(c.apts_ref) + ')' : ''}</small>`;
 
@@ -1030,7 +1030,7 @@ function showAuth() {
   render(`<div id="particles"></div>
     <div class="auth-wrapper">
     <div class="card auth glass-card animated-border">
-      <div class="auth-logo">ðŸŽ“</div>
+      <div class="auth-logo"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="url(#logo-grad)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="logo-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#818cf8"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div>
       <h2 class="gradient-text">Activity Points &<br>Achievements Portal</h2>
       <p class="auth-subtitle">SJEC Student Portal</p>
       <small>Choose your role</small>
@@ -1088,7 +1088,7 @@ async function init() {
   render(`<div id="particles"></div>
     <header class="glass-header">
       <div class="header-left">
-        <span class="header-logo">ðŸŽ“</span>
+        <span class="header-logo" style="display:inline-flex;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:8px"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></span>
         <b class="header-title">Activity Points & Achievements</b>
       </div>
       <div class="header-right">
@@ -1097,7 +1097,7 @@ async function init() {
           <span class="user-name">${esc(who)}</span>
           <span class="badge role-badge">${ROLE_LABEL[me.role]}</span>
         </div>
-        <button class="sm ghost logout-btn" onclick="logout()">âœ• Logout</button>
+        <button class="sm ghost logout-btn" onclick="logout()">Logout</button>
       </div>
     </header>
     <nav id="nav" class="navbar"></nav>
@@ -1150,7 +1150,7 @@ async function checkProofFile(file, btn) {
     const { data: { text } } = await Tesseract.recognize(file, 'eng');
     const t = text.toLowerCase();
     if (!CERT_WORDS.some(w => t.includes(w))) {
-      return "âŒ This doesn't look like a certificate or proof. Upload a clear certificate, report or letter.";
+      return "This doesn't look like a certificate or proof. Upload a clear certificate, report or letter.";
     }
   }
   return '';
@@ -1174,10 +1174,10 @@ async function studentView() {
   const themes = [...new Map(ACTS.map(a => [a.theme_no, a.theme]))];
 
   const form = got >= TARGET
-    ? `<div class="card glass-card"><div class="success-banner">ðŸŽ‰ <b>Congratulations!</b> You have completed the required ${TARGET} AICTE activity points.</div></div>`
+    ? `<div class="card glass-card"><div class="success-banner"><b>Requirement Completed:</b> You have completed the required ${TARGET} AICTE activity points.</div></div>`
     : `<div class="card glass-card">
-      <h3 class="section-title"><span class="title-icon">ðŸ“‹</span> Claim an AICTE activity</h3>
-      <div class="rules">ðŸ“Œ <b>Rules:</b> each activity = <b>20 points</b> â€¢ minimum <b>4 days</b> of engagement â€¢
+      <h3 class="section-title">Claim an AICTE activity</h3>
+      <div class="rules"><b>Guidelines:</b> each activity = <b>20 points</b> â€¢ minimum <b>4 days</b> of engagement â€¢
         at most <b>2 activities inside the campus</b> (used: ${campusUsed}/2) â€¢ NGO activities need prior
         <b>APTS portal approval</b> â€¢ you can combine activities from different themes.</div>
 
@@ -1199,7 +1199,7 @@ async function studentView() {
       <small>Certificate / proof (PDF, JPG or PNG, max 5 MB)</small>
       <input id="file" type="file" accept="application/pdf,image/jpeg,image/png" class="file-input">
       <button id="submitBtn" onclick="submitClaim()" class="btn-primary" style="margin-top:8px">
-        <span class="btn-text">ðŸš€ Submit for approval</span></button></div>`;
+        <span class="btn-text">Submit for Approval</span></button></div>`;
 
   $('main').innerHTML = `
     <div class="card glass-card points-card">
@@ -1211,7 +1211,7 @@ async function studentView() {
       <small>${Math.max(0, TARGET - got)} points remaining${waiting ? ' â€¢ ' + waiting + ' points under review' : ''}
         (points count only after final AICTE approval)</small></div>
     ${form}
-    <h3 class="section-title"><span class="title-icon">ðŸ“‘</span> My Claims</h3>
+    <h3 class="section-title">My Claims</h3>
     ${claims.length ? claims.map(c => `<div class="card glass-card">
       <div class="row"><b>${esc(c.title)}</b>
         <span style="text-align:right"><span class="st ${c.status} status-glow">${stText(c)}</span></span></div>
@@ -1219,8 +1219,8 @@ async function studentView() {
       ${detailsHtml(c)}<br>
       <small>Requested ${c.points_requested} pts${c.status === 'approved' ? ' â€¢ awarded ' + c.points_awarded : ''}</small>
       ${remarksHtml(c)}
-      <button class="sm ghost btn-glass" onclick="openCert('${esc(c.file_path)}')">ðŸ“„ View proof</button></div>`).join('')
-      : '<p class="empty-state">âœ¨ No claims yet. Submit your first activity above!</p>'}`;
+      <button class="sm ghost btn-glass" onclick="openCert('${esc(c.file_path)}')">View Proof</button></div>`).join('')
+      : '<p class="empty-state">No claims submitted yet.</p>'}`;
 
   // Animate the points counter
   setTimeout(() => animateCounter($('pointsCounter'), got), 500);
@@ -1281,14 +1281,14 @@ async function submitClaim() {
       org_name: org || null, is_ngo: isNgo, apts_ref: isNgo ? apts : null, notes,
       file_path: path, file_hash: hash });
     if (error) {
-      if (error.message.includes('claims_one_per_activity')) return alert('âš ï¸ You already have a claim for this activity.');
-      if (error.message.includes('claims_file_hash_live')) return alert('âš ï¸ This certificate has already been submitted (duplicate file detected).');
+      if (error.message.includes('claims_one_per_activity')) return alert('You already have a claim for this activity.');
+      if (error.message.includes('claims_file_hash_live')) return alert('This certificate has already been submitted (duplicate file detected).');
       return alert(error.message);
     }
     studentView();
   } finally {
     const b = $('submitBtn');
-    if (b) { b.disabled = false; b.textContent = 'ðŸš€ Submit for approval'; }
+    if (b) { b.disabled = false; b.textContent = 'Submit for Approval'; }
   }
 }
 
@@ -1313,27 +1313,27 @@ async function reviewView() {
     const s = c.student || {};
     const who = esc(s.usn || '') + (s.full_name && s.full_name !== s.usn ? ' Â· ' + esc(s.full_name) : '');
     const mentorNote = (c.mentor_id && c.status !== 'pending')
-      ? `<div class="note">${c.status === 'rejected' && !c.reviewed_by ? 'âŒ' : 'âœ”'} Mentor ${c.status === 'rejected' && !c.reviewed_by ? 'rejected' : 'approved'}
+      ? `<div class="note">${c.status === 'rejected' && !c.reviewed_by ? '' : ''} Mentor ${c.status === 'rejected' && !c.reviewed_by ? 'rejected' : 'approved'}
          ${c.mentor ? 'by ' + esc(c.mentor.full_name) : ''}${c.mentor_remarks ? ' â€” "' + esc(c.mentor_remarks) + '"' : ''}</div>` : '';
     return `<div class="card glass-card">
       <div class="row"><b>${esc(c.title)}</b>
         <span style="text-align:right"><span class="st ${c.status} status-glow">${stText(c)}</span></span></div>
       <small>${who} â€¢ ${esc(c.category)}</small><br>
       ${detailsHtml(c)}
-      ${c.activity ? `<p style="margin:6px 0"><small>ðŸ“‹ Criteria: ${esc(c.activity.criteria)}</small></p>` : ''}
-      ${c.notes ? `<p style="margin:6px 0">ðŸ“ ${esc(c.notes)}</p>` : ''}
+      ${c.activity ? `<p style="margin:6px 0"><small>Criteria: ${esc(c.activity.criteria)}</small></p>` : ''}
+      ${c.notes ? `<p style="margin:6px 0">Report: ${esc(c.notes)}</p>` : ''}
       ${mentorNote}
       ${c.status === 'approved' ? `<p><small>Awarded: ${c.points_awarded} â€¢ AICTE remarks: ${esc(c.remarks) || '-'}</small></p>` : ''}
       ${c.status === 'rejected' && c.reviewed_by ? `<p><small>AICTE remarks: ${esc(c.remarks) || '-'}</small></p>` : ''}
-      <button class="sm ghost btn-glass" onclick="openCert('${esc(c.file_path)}')">ðŸ“„ View proof</button>
+      <button class="sm ghost btn-glass" onclick="openCert('${esc(c.file_path)}')">View Proof</button>
       ${canAct ? `<div class="row" style="margin-top:8px">
           ${isMentor ? '' : `<div class="input-group"><input id="pts-${c.id}" type="number" min="0" max="${c.points_requested}" value="${c.points_requested}" placeholder=" "><label>Points (max ${c.points_requested})</label></div>`}
           <div class="input-group"><input id="rem-${c.id}" placeholder=" "><label>Remarks (optional)</label></div></div>
         <div class="action-buttons">
-          <button class="ok sm btn-approve" onclick="decide('${c.id}', true)">âœ” ${isMentor ? 'Approve & send to AICTE' : 'Final approve'}</button>
-          <button class="no sm btn-reject" onclick="decide('${c.id}', false)">âœ– Reject</button></div>` : ''}
+          <button class="ok sm btn-approve" onclick="decide('${c.id}', true)">${isMentor ? 'Approve & send to AICTE' : 'Final approve'}</button>
+          <button class="no sm btn-reject" onclick="decide('${c.id}', false)">Reject</button></div>` : ''}
     </div>`;
-  }).join('') : '<p class="empty-state">ðŸŽ¯ Nothing here. All caught up!</p>');
+  }).join('') : '<p class="empty-state">No pending reviews.</p>');
   animatePageIn();
 }
 
@@ -1377,7 +1377,7 @@ async function achStudentView() {
       repository (visible to VTU verifiers) and count on the leaderboard.</small></div>
 
     <div class="card glass-card">
-      <h3 class="section-title"><span class="title-icon">ðŸ†</span> Add an Achievement</h3>
+      <h3 class="section-title">Add an Achievement</h3>
       <div class="input-group"><select id="acat">${ACH_CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
       <div class="input-group"><input id="atitle" placeholder=" "><label>Achievement title (e.g. Winner - Smart India Hackathon)</label></div>
       <div class="input-group"><input id="aorg" placeholder=" "><label>Organised by (college / company / body)</label></div>
@@ -1394,17 +1394,17 @@ async function achStudentView() {
       <small>Proof: certificate / letter (PDF, JPG or PNG, max 5 MB)</small>
       <input id="afile" type="file" accept="application/pdf,image/jpeg,image/png" class="file-input">
       <button id="aBtn" onclick="submitAch()" class="btn-primary" style="margin-top:8px">
-        <span class="btn-text">ðŸš€ Submit for verification</span></button></div>
+        <span class="btn-text">Submit for Verification</span></button></div>
 
-    <h3 class="section-title"><span class="title-icon">ðŸ“‘</span> My Submissions</h3>
+    <h3 class="section-title">My Submissions</h3>
     ${data.length ? data.map(a => `<div class="card glass-card">
       <div class="row"><b>${esc(a.title)}</b>
         <span style="text-align:right"><span class="st ${a.status} status-glow">${a.status}</span></span></div>
       ${achMeta(a)}
       ${a.description ? `<p>${esc(a.description)}</p>` : ''}
-      ${a.remarks ? `<p>ðŸ’¬ ${esc(a.remarks)}</p>` : ''}
-      <button class="sm ghost btn-glass" onclick="openCert('${esc(a.file_path)}')">ðŸ“„ View proof</button></div>`).join('')
-      : '<p class="empty-state">âœ¨ No achievements added yet. Add your first one above!</p>'}`;
+      ${a.remarks ? `<p>Remarks: ${esc(a.remarks)}</p>` : ''}
+      <button class="sm ghost btn-glass" onclick="openCert('${esc(a.file_path)}')">View Proof</button></div>`).join('')
+      : '<p class="empty-state">No achievements submitted yet.</p>'}`;
   prevPts();
   setTimeout(() => {
     animateCounter($('achCount'), verified.length);
@@ -1443,13 +1443,13 @@ async function submitAch() {
       student_id: me.id, category: cat, title, organizer: org, level, position: pos,
       achieved_on: date, description: desc || null, file_path: path, file_hash: hash });
     if (error) {
-      if (error.message.includes('achievements_file_hash_live')) return alert('âš ï¸ This certificate has already been submitted (duplicate file detected).');
+      if (error.message.includes('achievements_file_hash_live')) return alert('This certificate has already been submitted (duplicate file detected).');
       return alert(error.message);
     }
     achStudentView();
   } finally {
     const b = $('aBtn');
-    if (b) { b.disabled = false; b.textContent = 'ðŸš€ Submit for verification'; }
+    if (b) { b.disabled = false; b.textContent = 'Submit for Verification'; }
   }
 }
 
@@ -1473,14 +1473,14 @@ async function achReviewView() {
       ${achMeta(a)}
       ${a.description ? `<p>${esc(a.description)}</p>` : ''}
       ${a.remarks ? `<p><small>Remarks: ${esc(a.remarks)}</small></p>` : ''}
-      <button class="sm ghost btn-glass" onclick="openCert('${esc(a.file_path)}')">ðŸ“„ View proof</button>
+      <button class="sm ghost btn-glass" onclick="openCert('${esc(a.file_path)}')">View Proof</button>
       ${a.status === 'pending' ? `<div class="row" style="margin-top:8px">
           <div class="input-group"><input id="arem-${a.id}" placeholder=" "><label>Remarks (optional)</label></div></div>
         <div class="action-buttons">
-          <button class="ok sm btn-approve" onclick="decideAch('${a.id}', true)">âœ” Verify</button>
-          <button class="no sm btn-reject" onclick="decideAch('${a.id}', false)">âœ– Reject</button></div>` : ''}
+          <button class="ok sm btn-approve" onclick="decideAch('${a.id}', true)">Verify</button>
+          <button class="no sm btn-reject" onclick="decideAch('${a.id}', false)">Reject</button></div>` : ''}
     </div>`;
-  }).join('') : '<p class="empty-state">ðŸŽ¯ Nothing here. All caught up!</p>');
+  }).join('') : '<p class="empty-state">No pending reviews.</p>');
   animatePageIn();
 }
 
@@ -1505,7 +1505,7 @@ async function repoView() {
   lastSumUsn = '';
   $('main').innerHTML = `
     <div class="card glass-card">
-      <h3 class="section-title"><span class="title-icon">ðŸ—‚ï¸</span> Student Achievement Repository</h3>
+      <h3 class="section-title">Student Achievement Repository</h3>
       <small>Verified achievements only. Search by USN, name, title or organiser.</small>
       <div class="input-group" style="margin-top:8px"><input id="rq" placeholder=" " oninput="applyRepo()"><label>Search... (e.g. 4SO25CD001 or hackathon)</label></div>
       <div class="row">
@@ -1515,7 +1515,7 @@ async function repoView() {
           ${Object.keys(LVL).map(k => `<option value="${k}">${LVL[k]}</option>`).join('')}</select></div>
       </div>
       <div style="margin-top:8px;display:flex;align-items:center;gap:12px">
-        <button class="sm ghost btn-glass" onclick="exportRepo()">â¬‡ Download CSV</button>
+        <button class="sm ghost btn-glass" onclick="exportRepo()">Export CSV</button>
         <small id="rcount"></small>
       </div></div>
     <div id="rsum"></div><div id="rlist"></div>`;
@@ -1534,7 +1534,7 @@ function applyRepo() {
         <span style="text-align:right"><span class="usnlink" onclick="pickUsn('${esc(a.student?.usn)}')">${esc(a.student?.usn)}</span></span></div>
       ${achMeta(a)}
       ${a.description ? `<p>${esc(a.description)}</p>` : ''}
-      <button class="sm ghost btn-glass" onclick="openCert('${esc(a.file_path)}')">ðŸ“„ View proof</button></div>`).join('')
+      <button class="sm ghost btn-glass" onclick="openCert('${esc(a.file_path)}')">View Proof</button></div>`).join('')
     : '<p class="empty-state">No verified achievements found.</p>';
 
   const usns = [...new Set(repoRows.map(a => a.student?.usn).filter(Boolean))];
@@ -1554,8 +1554,8 @@ async function showSummary(usn) {
   const box = $('rsum');
   if (!s || !box || lastSumUsn !== usn) return;
   box.innerHTML = `<div class="card glass-card note summary-card"><b>${esc(s.usn)}${s.full_name && s.full_name !== s.usn ? ' Â· ' + esc(s.full_name) : ''}</b><br>
-    ðŸ… ${s.achievements} verified achievements â€¢ ${s.achievement_points} achievement points<br>
-    ðŸŽ“ AICTE activity points approved: <b>${s.aicte_points} / ${TARGET}</b></div>`;
+    ${s.achievements} verified achievements â€¢ ${s.achievement_points} achievement points<br>
+    AICTE activity points approved: <b>${s.aicte_points} / ${TARGET}</b></div>`;
   anime({ targets: '.summary-card', translateY: [20, 0], opacity: [0, 1], duration: 600, easing: 'easeOutCubic' });
 }
 
@@ -1579,17 +1579,17 @@ async function boardView() {
     : ['leaderboard_aicte', {}];
   const { data, error } = await sb.rpc(fn, args);
   if (error) return alert(error.message);
-  const medal = r => r === 1 ? 'ðŸ¥‡' : r === 2 ? 'ðŸ¥ˆ' : r === 3 ? 'ðŸ¥‰' : r;
+  const medal = r => '#' + r;
 
   $('main').innerHTML = `
     <div class="tabs">
-      <button class="pill-btn ${boardType === 'ach' ? 'active' : 'ghost'}" onclick="boardType='ach';boardView()">ðŸ† Achievements</button>
-      <button class="pill-btn ${boardType === 'aicte' ? 'active' : 'ghost'}" onclick="boardType='aicte';boardView()">ðŸŽ“ AICTE points</button></div>
+      <button class="pill-btn ${boardType === 'ach' ? 'active' : 'ghost'}" onclick="boardType='ach';boardView()">Achievements</button>
+      <button class="pill-btn ${boardType === 'aicte' ? 'active' : 'ghost'}" onclick="boardType='aicte';boardView()">AICTE Points</button></div>
     ${boardType === 'ach' ? `<div class="input-group"><select onchange="boardCat=this.value;boardView()">
       <option value="">All categories</option>
       ${ACH_CATS.map(c => `<option ${c === boardCat ? 'selected' : ''}>${c}</option>`).join('')}</select></div>` : ''}
     <div class="card glass-card" style="margin-top:8px">
-      <h3 class="section-title"><span class="title-icon">${boardType === 'ach' ? 'ðŸ†' : 'ðŸŽ“'}</span> ${boardType === 'ach' ? 'Achievement Leaderboard' : 'AICTE Points Leaderboard'}</h3>
+      <h3 class="section-title">${boardType === 'ach' ? 'Achievement Leaderboard' : 'AICTE Points Leaderboard'}</h3>
       <small>${boardType === 'ach' ? 'Based on verified achievements only.' : 'Based on finally approved AICTE activity points.'}</small>
       ${data.length ? `<div class="table-wrapper"><table><tr><th>Rank</th><th>Student</th><th>${boardType === 'ach' ? 'Achievements' : 'Activities'}</th><th>Points</th></tr>
         ${data.map(r => `<tr class="${r.usn === me.usn ? 'me' : ''} ${r.rank <= 3 ? 'top-' + r.rank : ''}">
