@@ -1296,7 +1296,7 @@ async function submitClaim() {
 async function reviewView() {
   const isMentor = me.role === 'mentor';
   const todoStatus = isMentor ? 'pending' : 'mentor_approved';
-  const todoLabel = isMentor ? 'Pending my review' : 'Mentor approved &middot; to review';
+  const todoLabel = isMentor ? 'Pending review' : 'Mentor approved &middot; to review';
   const bar = `<div class="tabs">
     <button class="pill-btn ${tab === 'todo' ? 'active' : 'ghost'}" onclick="tab='todo';reviewView()">${todoLabel}</button>
     <button class="pill-btn ${tab === 'all' ? 'active' : 'ghost'}" onclick="tab='all';reviewView()">All claims</button></div>`;
