@@ -3,16 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AICTE Activity Points Portal</title>
+<title>Activity Points & Achievements Portal</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
   *{box-sizing:border-box}
   body{font-family:system-ui,sans-serif;margin:0;background:#f3f5f9;color:#1b2430}
   header{background:#1f4e8c;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
-  main{max-width:820px;margin:20px auto;padding:0 14px}
+  main,.navbar{max-width:860px;margin:20px auto;padding:0 14px}
+  .navbar{margin:12px auto 0;display:flex;gap:8px;flex-wrap:wrap}
   .card{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px #0001}
-  .auth{max-width:420px;margin:50px auto}
+  .auth{max-width:440px;margin:50px auto}
   input,select,textarea{width:100%;padding:9px;margin:5px 0;border:1px solid #c7ced8;border-radius:6px;font:inherit}
   input[type=checkbox]{width:auto;margin:0 8px 0 0}
   label.chk{display:flex;align-items:center;margin:8px 0;cursor:pointer}
@@ -23,7 +24,7 @@
   button.sm{padding:5px 11px;font-size:13px}
   .badge{font-style:normal;padding:2px 9px;border-radius:12px;font-size:12px;background:#ffffff33}
   .st{font-size:12px;padding:2px 9px;border-radius:12px;color:#fff;white-space:nowrap}
-  .pending{background:#e08e0b}.mentor_approved{background:#2a7fd4}.approved{background:#1e8e4e}.rejected{background:#c0392b}
+  .pending{background:#e08e0b}.mentor_approved{background:#2a7fd4}.approved,.verified{background:#1e8e4e}.rejected{background:#c0392b}
   .bar{height:18px;background:#dde5f1;border-radius:9px;overflow:hidden}
   .bar div{height:100%;background:#1e8e4e;transition:width .4s}
   .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
@@ -31,6 +32,11 @@
   .row>*{flex:1}
   .note{background:#e8f1fb;border-left:4px solid #2a7fd4;padding:8px 10px;border-radius:6px;margin:8px 0;font-size:14px}
   .rules{background:#fff8e6;border-left:4px solid #e08e0b;padding:8px 10px;border-radius:6px;margin:8px 0;font-size:13px}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #e3e8ef;font-size:14px}
+  th{color:#5b6877;font-weight:600;font-size:12px;text-transform:uppercase}
+  tr.me td{background:#fff8e6;font-weight:600}
+  .usnlink{color:#1f4e8c;cursor:pointer;text-decoration:underline}
   small{color:#5b6877}
 </style>
 </head>
@@ -38,13 +44,19 @@
 <div id="app"></div>
 
 <script>
-const SUPABASE_URL = 'https://qovmehboowvjplptppna.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFvdm1laGJvb3d2anBscHRwcG5hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDQzNDgsImV4cCI6MjEwODYyMDM0OH0.ECoNsXVNPBxoDh2WRv24iRSoC44aok9q1wYfWLEbvCk';
+const SUPABASE_URL = 'PASTE_PROJECT_URL';
+const SUPABASE_KEY = 'PASTE_ANON_KEY';
 const TARGET = 100; // AICTE points needed for a regular (4-year) student
 const STUDENT_DOMAIN = 'student.sjec-portal.com'; // USN becomes usn@this-domain behind the scenes
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const ROLE_LABEL = { student: 'Student', mentor: 'Mentor', coordinator: 'AICTE Coordinator' };
+const ROLE_LABEL = { student: 'Student', mentor: 'Mentor', coordinator: 'AICTE Coordinator', verifier: 'VTU Verifier' };
+const NAV = {
+  student:     [['aicte', 'AICTE Points'], ['ach', 'My Achievements'], ['board', 'Leaderboard']],
+  mentor:      [['aicte', 'AICTE Review'], ['achrev', 'Verify Achievements'], ['repo', 'Repository'], ['board', 'Leaderboard']],
+  coordinator: [['aicte', 'AICTE Review'], ['achrev', 'Verify Achievements'], ['repo', 'Repository'], ['board', 'Leaderboard']],
+  verifier:    [['repo', 'Repository'], ['board', 'Leaderboard']]
+};
 const STATUS_LABEL = {
   pending: 'Awaiting mentor',
   mentor_approved: 'Mentor approved ✔ · awaiting AICTE',
@@ -55,10 +67,21 @@ const stText = c => c.status === 'rejected'
   ? (c.reviewed_by ? 'Rejected by AICTE Coordinator' : 'Rejected by Mentor')
   : STATUS_LABEL[c.status];
 
-let me = null, authRole = 'student', tab = 'todo', ACTS = [], MYCLAIMS = [];
+const ACH_CATS = ['Hackathon / Technical', 'Research / Publication', 'Sports', 'Cultural', 'Internship',
+  'Certification / Course', 'Leadership / Social', 'Academic', 'Other'];
+const LVL = { college: 'College level', state: 'University / State level', national: 'National level', international: 'International level' };
+const POS = { participant: 'Participant', finalist: 'Finalist', runner_up: 'Runner-up', winner: 'Winner' };
+const LVL_PTS = { college: 5, state: 10, national: 20, international: 30 };
+const POS_PTS = { participant: 0, finalist: 3, runner_up: 5, winner: 10 };
+
+let me = null, authRole = 'student', section = 'aicte', tab = 'todo';
+let ACTS = [], MYCLAIMS = [], MYACH = [], REPO = [], repoRows = [], lastSumUsn = '';
+let boardType = 'ach', boardCat = '';
+
 const $ = id => document.getElementById(id);
 const render = html => $('app').innerHTML = html;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const dayCount = c => Math.round((new Date(c.end_date) - new Date(c.start_date)) / 86400000) + 1;
 const remarksHtml = c =>
   (c.mentor_remarks ? `<p>💬 Mentor: ${esc(c.mentor_remarks)}</p>` : '') +
@@ -72,7 +95,7 @@ function pickRole(v) { authRole = v; showAuth(); }
 
 function showAuth() {
   const isStudent = authRole === 'student';
-  render(`<div class="card auth"><h2 style="margin-top:0">AICTE Activity Points Portal</h2>
+  render(`<div class="card auth"><h2 style="margin-top:0">Activity Points & Achievements Portal</h2>
     <small>Choose your role</small>
     <div class="tabs" style="margin-top:6px">
       ${Object.keys(ROLE_LABEL).map(v =>
@@ -85,7 +108,7 @@ function showAuth() {
     <button onclick="submitAuth()" style="width:100%;margin-top:8px">Login as ${ROLE_LABEL[authRole]}</button>
     <p style="text-align:center"><small>${isStudent
       ? 'Use your USN and the password given to you.'
-      : 'Staff accounts are created by the institution.'}</small></p>
+      : 'Staff and verifier accounts are created by the institution.'}</small></p>
     </div>`);
 }
 
@@ -116,13 +139,28 @@ async function init() {
   if (error) return alert('Profile error: ' + error.message);
   me = data;
   authRole = me.role;
-  tab = 'todo';
   const who = me.role === 'student' ? (me.usn || me.full_name) : me.full_name;
-  render(`<header><b>🎓 AICTE Activity Points Portal</b>
+  render(`<header><b>🎓 Activity Points & Achievements Portal</b>
     <span>${esc(who)} <i class="badge">${ROLE_LABEL[me.role]}</i>
     <button class="sm ghost" onclick="logout()">Logout</button></span></header>
-    <main id="main"></main>`);
-  me.role === 'student' ? studentView() : reviewView();
+    <nav id="nav" class="navbar"></nav><main id="main"></main>`);
+  section = NAV[me.role][0][0];
+  tab = 'todo';
+  drawNav();
+  route();
+}
+
+function drawNav() {
+  $('nav').innerHTML = NAV[me.role].map(([k, l]) =>
+    `<button class="${k === section ? '' : 'ghost'}" onclick="go('${k}')">${l}</button>`).join('');
+}
+function go(s) { section = s; tab = 'todo'; drawNav(); route(); }
+function route() {
+  if (section === 'aicte') return me.role === 'student' ? studentView() : reviewView();
+  if (section === 'ach') return achStudentView();
+  if (section === 'achrev') return achReviewView();
+  if (section === 'repo') return repoView();
+  if (section === 'board') return boardView();
 }
 
 // ---------- SHARED ----------
@@ -139,7 +177,28 @@ async function sha256(file) {
   return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-// ---------- STUDENT ----------
+const CERT_WORDS = ['certificate', 'certify', 'certified', 'awarded', 'participation', 'participated',
+  'completion', 'completed', 'achievement', 'appreciation', 'merit', 'winner', 'presented to', 'successfully',
+  'volunteer', 'attendance', 'report', 'camp', 'drive', 'campaign', 'workshop', 'training',
+  'prize', 'rank', 'runner', 'published', 'paper', 'internship', 'offer', 'hackathon', 'competition', 'medal'];
+
+// returns an error message, or '' if the file is acceptable
+async function checkProofFile(file, btn) {
+  const allowed = ['application/pdf', 'image/jpeg', 'image/png'];
+  if (!allowed.includes(file.type)) return 'Only PDF, JPG or PNG files are allowed.';
+  if (file.size > 5 * 1024 * 1024) return 'File is too large. Max size is 5 MB.';
+  if (file.type.startsWith('image/')) {
+    btn.textContent = 'Checking proof...';
+    const { data: { text } } = await Tesseract.recognize(file, 'eng');
+    const t = text.toLowerCase();
+    if (!CERT_WORDS.some(w => t.includes(w))) {
+      return "❌ This doesn't look like a certificate or proof. Upload a clear certificate, report or letter.";
+    }
+  }
+  return '';
+}
+
+// ---------- STUDENT: AICTE POINTS ----------
 async function studentView() {
   const [c1, c2] = await Promise.all([
     sb.from('claims').select('*').order('created_at', { ascending: false }),
@@ -155,7 +214,6 @@ async function studentView() {
   const campusUsed = claims.filter(c => c.location_type === 'campus' && c.status !== 'rejected').length;
   const pct = Math.min(100, Math.round(got / TARGET * 100));
   const themes = [...new Map(ACTS.map(a => [a.theme_no, a.theme]))];
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   const form = got >= TARGET
     ? `<div class="card"><b>🎉 You have completed the required ${TARGET} AICTE activity points.</b></div>`
@@ -172,8 +230,8 @@ async function studentView() {
       <div id="actInfo" class="note" style="display:none"></div>
 
       <div class="row">
-        <div><small>Start date</small><input id="sd" type="date" max="${today}"></div>
-        <div><small>End date (min 4 days after start)</small><input id="ed" type="date" max="${today}"></div>
+        <div><small>Start date</small><input id="sd" type="date" max="${todayIST()}"></div>
+        <div><small>End date (min 4 days after start)</small><input id="ed" type="date" max="${todayIST()}"></div>
       </div>
       <small>Where was it done?</small>
       <select id="loc"><option value="outside">Outside campus (village / community / organisation)</option>
@@ -223,10 +281,6 @@ function onAct() {
 
 function onNgo() { $('apts').style.display = $('ngo').checked ? 'block' : 'none'; }
 
-const CERT_WORDS = ['certificate', 'certify', 'certified', 'awarded', 'participation', 'participated',
-  'completion', 'completed', 'achievement', 'appreciation', 'merit', 'winner', 'presented to', 'successfully',
-  'volunteer', 'attendance', 'report', 'camp', 'drive', 'campaign', 'workshop', 'training'];
-
 async function submitClaim() {
   const actId = parseInt($('act').value);
   const sd = $('sd').value, ed = $('ed').value;
@@ -246,21 +300,11 @@ async function submitClaim() {
   if (!notes) return alert('Write a short activity report.');
   if (!file) return alert('Upload your certificate / proof.');
 
-  const allowed = ['application/pdf', 'image/jpeg', 'image/png'];
-  if (!allowed.includes(file.type)) return alert('Only PDF, JPG or PNG files are allowed.');
-  if (file.size > 5 * 1024 * 1024) return alert('File is too large. Max size is 5 MB.');
-
   const btn = $('submitBtn');
   btn.disabled = true;
   try {
-    if (file.type.startsWith('image/')) {
-      btn.textContent = 'Checking proof...';
-      const { data: { text } } = await Tesseract.recognize(file, 'eng');
-      const t = text.toLowerCase();
-      if (!CERT_WORDS.some(w => t.includes(w))) {
-        return alert("❌ This doesn't look like a certificate or activity proof. Upload a clear certificate, report or letter.");
-      }
-    }
+    const bad = await checkProofFile(file, btn);
+    if (bad) return alert(bad);
 
     btn.textContent = 'Uploading...';
     const hash = await sha256(file);
@@ -284,7 +328,7 @@ async function submitClaim() {
   }
 }
 
-// ---------- MENTOR / AICTE COORDINATOR ----------
+// ---------- MENTOR / AICTE COORDINATOR: AICTE REVIEW ----------
 async function reviewView() {
   const isMentor = me.role === 'mentor';
   const todoStatus = isMentor ? 'pending' : 'mentor_approved';
@@ -343,6 +387,230 @@ async function decide(id, ok) {
   const { error } = await sb.from('claims').update(upd).eq('id', id);
   if (error) return alert(error.message);
   reviewView();
+}
+
+// ---------- STUDENT: ACHIEVEMENTS ----------
+const achMeta = a => `<small>${esc(a.category)} • ${LVL[a.level]} • ${POS[a.position]} • ${esc(a.achieved_on)}</small><br>
+  <small>Organised by ${esc(a.organizer)} • <b>${a.points} pts</b></small>`;
+
+async function achStudentView() {
+  const { data, error } = await sb.from('achievements').select('*').order('created_at', { ascending: false });
+  if (error) return alert(error.message);
+  MYACH = data;
+  const verified = data.filter(a => a.status === 'verified');
+  const pts = verified.reduce((s, a) => s + a.points, 0);
+
+  $('main').innerHTML = `
+    <div class="card"><b>My Achievements: ${verified.length} verified • ${pts} points</b><br>
+      <small>This repository is separate from AICTE points. Verified achievements appear in the institution
+      repository (visible to VTU verifiers) and count on the leaderboard.</small></div>
+
+    <div class="card"><h3 style="margin-top:0">Add an achievement</h3>
+      <select id="acat">${ACH_CATS.map(c => `<option>${c}</option>`).join('')}</select>
+      <input id="atitle" placeholder="Achievement title (e.g. Winner - Smart India Hackathon)">
+      <input id="aorg" placeholder="Organised by (college / company / body)">
+      <div class="row">
+        <div><small>Level</small><select id="alevel" onchange="prevPts()">
+          ${Object.keys(LVL).map(k => `<option value="${k}">${LVL[k]}</option>`).join('')}</select></div>
+        <div><small>Position</small><select id="apos" onchange="prevPts()">
+          ${Object.keys(POS).map(k => `<option value="${k}">${POS[k]}</option>`).join('')}</select></div>
+      </div>
+      <div id="aprev" class="note"></div>
+      <small>Date of achievement</small>
+      <input id="adate" type="date" max="${todayIST()}">
+      <textarea id="adesc" rows="3" placeholder="Details (optional): what you did, team size, project, rank..."></textarea>
+      <small>Proof: certificate / letter (PDF, JPG or PNG, max 5 MB)</small>
+      <input id="afile" type="file" accept="application/pdf,image/jpeg,image/png">
+      <button id="aBtn" onclick="submitAch()" style="margin-top:6px">Submit for verification</button></div>
+
+    <h3>My submissions</h3>
+    ${data.length ? data.map(a => `<div class="card">
+      <div class="row"><b>${esc(a.title)}</b>
+        <span style="text-align:right"><span class="st ${a.status}">${a.status}</span></span></div>
+      ${achMeta(a)}
+      ${a.description ? `<p>${esc(a.description)}</p>` : ''}
+      ${a.remarks ? `<p>💬 ${esc(a.remarks)}</p>` : ''}
+      <button class="sm ghost" onclick="openCert('${esc(a.file_path)}')">View proof</button></div>`).join('')
+      : '<p>No achievements added yet.</p>'}`;
+  prevPts();
+}
+
+function prevPts() {
+  const box = $('aprev');
+  if (!box) return;
+  const p = LVL_PTS[$('alevel').value] + POS_PTS[$('apos').value];
+  box.innerHTML = `Points if verified: <b>${p}</b> <small>(level ${LVL_PTS[$('alevel').value]} + position ${POS_PTS[$('apos').value]})</small>`;
+}
+
+async function submitAch() {
+  const cat = $('acat').value, title = $('atitle').value.trim(), org = $('aorg').value.trim();
+  const level = $('alevel').value, pos = $('apos').value, date = $('adate').value;
+  const desc = $('adesc').value.trim(), file = $('afile').files[0];
+  if (!title || !org) return alert('Enter the achievement title and who organised it.');
+  if (!date) return alert('Enter the date of the achievement.');
+  if (!file) return alert('Upload your certificate / proof.');
+
+  const btn = $('aBtn');
+  btn.disabled = true;
+  try {
+    const bad = await checkProofFile(file, btn);
+    if (bad) return alert(bad);
+
+    btn.textContent = 'Uploading...';
+    const hash = await sha256(file);
+    const path = `${me.id}/ach_${Date.now()}_${file.name.replace(/[^\w.\-]/g, '_')}`;
+    const up = await sb.storage.from('certificates').upload(path, file);
+    if (up.error) return alert(up.error.message);
+
+    const { error } = await sb.from('achievements').insert({
+      student_id: me.id, category: cat, title, organizer: org, level, position: pos,
+      achieved_on: date, description: desc || null, file_path: path, file_hash: hash });
+    if (error) {
+      if (error.message.includes('achievements_file_hash_live')) return alert('⚠️ This certificate has already been submitted (duplicate file detected).');
+      return alert(error.message);
+    }
+    achStudentView();
+  } finally {
+    const b = $('aBtn');
+    if (b) { b.disabled = false; b.textContent = 'Submit for verification'; }
+  }
+}
+
+// ---------- MENTOR / COORDINATOR: VERIFY ACHIEVEMENTS ----------
+async function achReviewView() {
+  const bar = `<div class="tabs">
+    <button class="${tab === 'todo' ? '' : 'ghost'}" onclick="tab='todo';achReviewView()">Pending verification</button>
+    <button class="${tab === 'all' ? '' : 'ghost'}" onclick="tab='all';achReviewView()">All achievements</button></div>`;
+  let q = sb.from('achievements').select('*, student:profiles!student_id(full_name,usn)')
+    .order('created_at', { ascending: false });
+  if (tab === 'todo') q = q.eq('status', 'pending');
+  const { data, error } = await q;
+  if (error) return alert(error.message);
+
+  $('main').innerHTML = bar + (data.length ? data.map(a => {
+    const s = a.student || {};
+    return `<div class="card">
+      <div class="row"><b>${esc(a.title)}</b>
+        <span style="text-align:right"><span class="st ${a.status}">${a.status}</span></span></div>
+      <small>${esc(s.usn)}${s.full_name && s.full_name !== s.usn ? ' · ' + esc(s.full_name) : ''}</small><br>
+      ${achMeta(a)}
+      ${a.description ? `<p>${esc(a.description)}</p>` : ''}
+      ${a.remarks ? `<p><small>Remarks: ${esc(a.remarks)}</small></p>` : ''}
+      <button class="sm ghost" onclick="openCert('${esc(a.file_path)}')">View proof</button>
+      ${a.status === 'pending' ? `<div class="row" style="margin-top:8px">
+          <input id="arem-${a.id}" placeholder="Remarks (optional)"></div>
+        <button class="ok sm" onclick="decideAch('${a.id}', true)">✔ Verify</button>
+        <button class="no sm" onclick="decideAch('${a.id}', false)">✖ Reject</button>` : ''}
+    </div>`;
+  }).join('') : '<p>Nothing here.</p>');
+}
+
+async function decideAch(id, ok) {
+  const { error } = await sb.from('achievements').update({
+    status: ok ? 'verified' : 'rejected',
+    remarks: $('arem-' + id).value.trim() || null,
+    verified_by: me.id,
+    verified_at: new Date().toISOString()
+  }).eq('id', id);
+  if (error) return alert(error.message);
+  achReviewView();
+}
+
+// ---------- REPOSITORY (mentor / coordinator / VTU verifier) ----------
+async function repoView() {
+  const { data, error } = await sb.from('achievements')
+    .select('*, student:profiles!student_id(full_name,usn)')
+    .eq('status', 'verified').order('achieved_on', { ascending: false }).limit(1000);
+  if (error) return alert(error.message);
+  REPO = data;
+  lastSumUsn = '';
+  $('main').innerHTML = `
+    <div class="card"><h3 style="margin-top:0">Student Achievement Repository</h3>
+      <small>Verified achievements only. Search by USN, name, title or organiser.</small>
+      <input id="rq" placeholder="Search... (e.g. 4SO25CD001 or hackathon)" oninput="applyRepo()">
+      <div class="row">
+        <select id="rcat" onchange="applyRepo()"><option value="">All categories</option>
+          ${ACH_CATS.map(c => `<option>${c}</option>`).join('')}</select>
+        <select id="rlvl" onchange="applyRepo()"><option value="">All levels</option>
+          ${Object.keys(LVL).map(k => `<option value="${k}">${LVL[k]}</option>`).join('')}</select>
+      </div>
+      <div style="margin-top:6px"><button class="sm ghost" onclick="exportRepo()">⬇ Download CSV</button>
+        <small id="rcount" style="margin-left:8px"></small></div></div>
+    <div id="rsum"></div><div id="rlist"></div>`;
+  applyRepo();
+}
+
+function applyRepo() {
+  const q = $('rq').value.trim().toLowerCase(), cat = $('rcat').value, lvl = $('rlvl').value;
+  repoRows = REPO.filter(a => (!cat || a.category === cat) && (!lvl || a.level === lvl) &&
+    (!q || [a.student?.usn, a.student?.full_name, a.title, a.organizer, a.description]
+      .some(v => String(v || '').toLowerCase().includes(q))));
+  $('rcount').textContent = repoRows.length + ' record' + (repoRows.length === 1 ? '' : 's');
+  $('rlist').innerHTML = repoRows.length ? repoRows.map(a => `<div class="card">
+      <div class="row"><b>${esc(a.title)}</b>
+        <span style="text-align:right"><span class="usnlink" onclick="pickUsn('${esc(a.student?.usn)}')">${esc(a.student?.usn)}</span></span></div>
+      ${achMeta(a)}
+      ${a.description ? `<p>${esc(a.description)}</p>` : ''}
+      <button class="sm ghost" onclick="openCert('${esc(a.file_path)}')">View proof</button></div>`).join('')
+    : '<p>No verified achievements found.</p>';
+
+  const usns = [...new Set(repoRows.map(a => a.student?.usn).filter(Boolean))];
+  if (usns.length === 1) showSummary(usns[0]);
+  else { $('rsum').innerHTML = ''; lastSumUsn = ''; }
+}
+
+function pickUsn(usn) { $('rq').value = usn; applyRepo(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+async function showSummary(usn) {
+  if (usn === lastSumUsn) return;
+  lastSumUsn = usn;
+  const { data } = await sb.rpc('student_summary', { p_usn: usn });
+  const s = data && data[0];
+  const box = $('rsum');
+  if (!s || !box || lastSumUsn !== usn) return;
+  box.innerHTML = `<div class="card note"><b>${esc(s.usn)}${s.full_name && s.full_name !== s.usn ? ' · ' + esc(s.full_name) : ''}</b><br>
+    🏅 ${s.achievements} verified achievements • ${s.achievement_points} achievement points<br>
+    🎓 AICTE activity points approved: <b>${s.aicte_points} / ${TARGET}</b></div>`;
+}
+
+function exportRepo() {
+  const cols = ['USN', 'Name', 'Category', 'Title', 'Organiser', 'Level', 'Position', 'Date', 'Points'];
+  const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = repoRows.map(a => [a.student?.usn, a.student?.full_name, a.category, a.title, a.organizer,
+    LVL[a.level], POS[a.position], a.achieved_on, a.points].map(cell).join(','));
+  const blob = new Blob([[cols.map(cell).join(','), ...rows].join('\n')], { type: 'text/csv' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'achievement-repository.csv';
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+// ---------- LEADERBOARD ----------
+async function boardView() {
+  const [fn, args] = boardType === 'ach'
+    ? ['leaderboard_achievements', { p_category: boardCat || null }]
+    : ['leaderboard_aicte', {}];
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) return alert(error.message);
+  const medal = r => r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r;
+
+  $('main').innerHTML = `
+    <div class="tabs">
+      <button class="${boardType === 'ach' ? '' : 'ghost'}" onclick="boardType='ach';boardView()">🏆 Achievements</button>
+      <button class="${boardType === 'aicte' ? '' : 'ghost'}" onclick="boardType='aicte';boardView()">🎓 AICTE points</button></div>
+    ${boardType === 'ach' ? `<select onchange="boardCat=this.value;boardView()">
+      <option value="">All categories</option>
+      ${ACH_CATS.map(c => `<option ${c === boardCat ? 'selected' : ''}>${c}</option>`).join('')}</select>` : ''}
+    <div class="card" style="margin-top:8px">
+      <h3 style="margin-top:0">${boardType === 'ach' ? 'Achievement Leaderboard' : 'AICTE Points Leaderboard'}</h3>
+      <small>${boardType === 'ach' ? 'Based on verified achievements only.' : 'Based on finally approved AICTE activity points.'}</small>
+      ${data.length ? `<table><tr><th>Rank</th><th>Student</th><th>${boardType === 'ach' ? 'Achievements' : 'Activities'}</th><th>Points</th></tr>
+        ${data.map(r => `<tr class="${r.usn === me.usn ? 'me' : ''}"><td>${medal(r.rank)}</td>
+          <td>${esc(r.usn)}${r.full_name && r.full_name !== r.usn ? ' · ' + esc(r.full_name) : ''}</td>
+          <td>${r.items}</td><td><b>${r.points}</b></td></tr>`).join('')}</table>`
+        : '<p>No entries yet. Verified achievements will appear here.</p>'}
+    </div>`;
 }
 
 init();
